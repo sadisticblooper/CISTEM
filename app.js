@@ -1,164 +1,317 @@
-// Dragon Genetics Lab — breed dragons, predict traits, learn real genetics.
-import { TRAITS, TRAIT_KEYS, breed, phenotypeOf, punnett } from './genetics.js';
-import { PRESET_DRAGONS, NAME_BITS } from './roster.js';
+import { TRAITS, TRAIT_KEYS, visible, odds } from './genetics.js';
+import { starters, canPair, prepare, correct, hatch, loadBook } from './hatchery.js';
 import { dragon } from './art.js';
 
 const $ = (id) => document.getElementById(id);
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const modal = document.querySelector('dialog');
+const escape = (s) =>
+  String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+const letters = (pair) =>
+  [...pair].map((c) => `<i class="${c === c.toUpperCase() ? 'capital' : ''}">${escape(c)}</i>`).join('');
+let book,
+  canSave = true;
+try {
+  book = loadBook(localStorage);
+} catch {
+  book = { dragons: [...starters], sound: true };
+  canSave = false;
+}
+const { dragons } = book;
+let pair, egg, baby, audio;
 
-
-const state = {
-  parentA: PRESET_DRAGONS[0],
-  parentB: PRESET_DRAGONS[1],
-  predictions: {},
-  lastBaby: null,
-  sound: true,
-};
-try { state.album = JSON.parse(localStorage.getItem('dragonAlbumV1') || '[]'); } catch (_) { state.album = []; }
-function saveAlbum() { try { localStorage.setItem('dragonAlbumV1', JSON.stringify(state.album)); } catch (_) {} }
-
-const randomName = () => NAME_BITS[Math.floor(Math.random() * NAME_BITS.length)];
-
-function chime(win) {
-  if (!state.sound) return;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    const ac = chime._ac || (chime._ac = new AC());
-    (win ? [523, 659, 784, 1047] : [392, 523]).forEach((f, i) => {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = f;
-      const t = ac.currentTime + i * 0.12;
-      g.gain.setValueAtTime(0.12, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-      o.connect(g).connect(ac.destination);
-      o.start(t); o.stop(t + 0.4);
-    });
-  } catch (_) { /* sound is a bonus */ }
+function sync() {
+  $('count').textContent = dragons.filter((d) => d.parents).length;
+  $('sound-label').textContent = book.sound ? 'Sound on' : 'Sound off';
+  $('sound').setAttribute('aria-pressed', book.sound);
+  if (canSave) {
+    try {
+      localStorage.setItem('dragonDenV2', JSON.stringify(book));
+    } catch {
+      canSave = false;
+    }
+  }
+  $('warning').hidden = canSave;
+  $('warning').textContent =
+    'Saving is unavailable. Your new dragons will stay until you close or reload this page.';
 }
 
-const modal = document.querySelector('dialog');
-const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;');
-const tiles = pair => [...pair].map(c=>`<i class="${c===c.toUpperCase()?'dom':''}">${c}</i>`).join('');
-function openPanel(html) {
-  $('content').innerHTML = html;
+function chime() {
+  if (!book.sound || !window.AudioContext) return;
+  try {
+    audio ??= new AudioContext();
+    [523, 659, 784, 1047].forEach((hz, n) => {
+      const tone = audio.createOscillator(),
+        gain = audio.createGain();
+      const start = audio.currentTime + n * 0.09;
+      tone.frequency.value = hz;
+      gain.gain.setValueAtTime(0.06, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + 0.36);
+    });
+  } catch {
+    /* Audio may be unavailable in embedded browsers. */
+  }
+}
+
+function show(title, body) {
+  $('panelTitle').textContent = title;
+  $('content').innerHTML = body;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
-function compareTrait(k) {
-  const {parentA:a,parentB:b}=state;
-  const t=TRAITS[k];
-  const n=punnett(k,a.genotype,b.genotype).filter(pair=>pair===t.rec+t.rec).length;
-  const passes=d=>`${d.name} can give ${[...new Set(d.genotype[k])].join(' or ')}`;
-  $('clueTitle').textContent=`${t.label} clues`;
-  $('clueText').textContent=`${passes(a)}. ${passes(b)}. One ${t.dom} means ${t.domName.toLowerCase()}. Only ${t.rec}${t.rec} means ${t.recName.toLowerCase()} (${n} in 4 chances).`;
-  for(const row of $('genes').children) row.setAttribute('aria-pressed',row.dataset.key===k);
+
+function parentStats(d, k) {
+  return `<span><b>${visible(k, d.genotype[k])}</b><span>${letters(d.genotype[k])}</span></span>`;
 }
-function renderStats(a,b) {
-  const stat=(d,k)=>`<span class="stat"><b>${phenotypeOf(d.genotype)[k]}</b><span>${tiles(d.genotype[k])}</span></span>`;
-  $('genes').innerHTML=TRAIT_KEYS.map(k=>`<button data-key="${k}" aria-label="${TRAITS[k].label}: ${a.name}, ${phenotypeOf(a.genotype)[k]}, ${a.genotype[k]}; ${b.name}, ${phenotypeOf(b.genotype)[k]}, ${b.genotype[k]}. Show clues">${stat(a,k)}<strong>${TRAITS[k].label}</strong>${stat(b,k)}</button>`).join('');
-  for(const row of $('genes').children) row.onclick=()=>compareTrait(row.dataset.key);
-  compareTrait('color');
-}
-function render() {
-  const {parentA:a,parentB:b} = state;
-  $('question').textContent=a.genotype.color==='Bb' && b.genotype.color==='Bb'
-    ? 'Can two blue dragons hatch a green baby?' : 'What might a baby inherit from these two?';
-  for (const [id,d,slot] of [['left',a,'parentA'],['right',b,'parentB']]) {
-    $(id).innerHTML = `<button class="pick" aria-label="Change parent ${d.name}">${dragon(d)}<strong>${d.name} <span>⌄</span></strong><small>${d.tag}</small></button>`;
-    $(id).firstChild.onclick = () => choose(slot);
+
+function breakdown(k) {
+  const t = TRAITS[k],
+    [a, b] = pair;
+  const count = odds(k, a.genotype, b.genotype) / 25;
+  const ways = [...a.genotype[k]].flatMap((x) =>
+    [...b.genotype[k]].map((y) => {
+      const look = visible(k, x + y);
+      return `<span class="${look === t.domName ? 'first' : ''}"><b>${x} + ${y}</b>${look}</span>`;
+    }),
+  );
+  const source = (d) => {
+    const [x, y] = d.genotype[k];
+    return `${escape(d.name)} ${x === y ? `always gives ${x}` : `can give ${x} or ${y}`}`;
+  };
+  let reason;
+  if (count === 4) {
+    const giver = a.genotype[k] === t.dom + t.dom ? a : b;
+    reason = `${escape(giver.name)} has ${t.dom}${t.dom}, so every baby gets at least one ${t.dom}. That’s enough for ${t.domName.toLowerCase()}.`;
+  } else if (count === 0) {
+    reason = `Neither parent has a capital ${t.dom}. The only possible pair is ${t.rec}${t.rec}, which gives ${t.recName.toLowerCase()}.`;
+  } else if (count === 2) {
+    reason = `${source(a)}. ${source(b)}. Half the pairs get a capital ${t.dom} and half get two little ${t.rec} letters. It’s a tie.`;
+  } else {
+    reason = `Both parents can give ${t.dom} or ${t.rec}. One ${t.dom} is enough for ${t.domName.toLowerCase()}. Only ${t.rec}${t.rec} gives ${t.recName.toLowerCase()}.`;
   }
-  state.predictions = {};
-  $('choices').innerHTML = TRAIT_KEYS.map(k=>{
-    const t = TRAITS[k];
-    const chance = punnett(k,a.genotype,b.genotype).filter(v=>v.includes(t.dom)).length*25;
-    const options = [t.domName,t.recName];
-    return `<fieldset><legend>${t.label}</legend>${options.map((v,i)=>`<label><input type="radio" name="${k}" value="${v}"><span>${v}<b>${i?100-chance:chance}%</b></span></label>`).join('')}</fieldset>`;
-  }).join('');
-  renderStats(a,b);
-  updateProgress();
+  const tally = `${t.domName}: ${count} of 4 · ${t.recName}: ${4 - count} of 4`;
+  return { count, tally, detail: `<p>${reason}</p><div class="ways">${ways.join('')}</div>` };
 }
-function choose(slot) {
-  const other = slot==='parentA'?state.parentB:state.parentA;
-  openPanel(`<h2>Choose a parent</h2><p>${other.name} is the other parent.</p><div class="grid">${PRESET_DRAGONS.map(d=>`<button ${other===d?'disabled':''}>${dragon(d)}<b>${d.name}</b><small>${d.tag}</small></button>`).join('')}</div>`);
-  modal.querySelectorAll('.grid button').forEach((el,i)=>el.onclick=()=>{
-    state[slot]=PRESET_DRAGONS[i]; render(); modal.close(); $(slot==='parentA'?'left':'right').firstChild.focus();
+
+function explain(k, guess, right) {
+  const { count, tally, detail } = breakdown(k);
+  if (right) return `<details><summary>${tally} · Why?</summary>${detail}</details>`;
+  const response =
+    guess === 'Equal chance'
+      ? 'A tie needs two ways each.'
+      : count === 3
+        ? `${guess} is possible, but less likely.`
+        : count === 2
+          ? `${guess} is just as likely as the other look.`
+          : `“${guess}” can’t happen with these parents.`;
+  return `<strong>${response}</strong>${detail}<b>${tally}</b><p>Try this row again.</p>`;
+}
+
+function start(a, b) {
+  pair = [a, b];
+  egg = prepare(a, b);
+  baby = null;
+  modal.close();
+  $('egg').style.display = '';
+  $('centre').textContent = '';
+  pair.forEach((d, index) => {
+    const box = $(index ? 'right' : 'left');
+    box.innerHTML = `<button class="parent" aria-label="Change parent ${escape(d.name)}">${dragon(d)}<strong>${escape(d.name)} <span>⌄</span></strong></button>`;
+    box.firstChild.onclick = () => choose(pair[1 - index], index);
+  });
+  $('genes').innerHTML = TRAIT_KEYS.map(
+    (k) => `<div>${parentStats(a, k)}<strong>${TRAITS[k].label}</strong>${parentStats(b, k)}</div>`,
+  ).join('');
+  document.querySelector('.help').open = false;
+  $('walkthrough').replaceChildren();
+  $('choices').innerHTML = TRAIT_KEYS.map((k) => {
+    const t = TRAITS[k];
+    return `<div class="choice" id="row-${k}" role="group" aria-labelledby="title-${k}">
+      <b id="title-${k}">${t.label}<small></small></b>
+      ${[t.domName, t.recName, 'Equal chance'].map((v) => `<button data-key="${k}" aria-pressed="false">${v}</button>`).join('')}
+      <span class="rule">One <b>${t.dom}</b> gives ${t.domName.toLowerCase()}. Two little <b>${t.rec}</b> letters give ${t.recName.toLowerCase()}.</span>
+      <span class="feedback" role="status"></span></div>`;
+  }).join('');
+  progress();
+  window.scrollTo(0, 0);
+}
+
+document.querySelector('.help').ontoggle = (e) => {
+  if (!e.target.open) return;
+  const [a, b] = pair;
+  const { count, tally, detail } = breakdown('color');
+  $('walkthrough').innerHTML =
+    `<p><b>1. Look at the parents.</b> ${escape(a.name)} has ${letters(a.genotype.color)}. ${escape(b.name)} has ${letters(b.genotype.color)}.</p>
+    <p><b>2. Make pairs.</b> Take one letter from ${escape(a.name)} and one from ${escape(b.name)}. Each box below has the same chance, even when letters repeat.</p>
+    ${detail}<p><b>3. Count the looks.</b> ${tally}. ${count === 2 ? 'It’s a tie! Pick Equal chance.' : `Pick ${count > 2 ? 'Blue' : 'Green'} because it has more boxes.`}</p>
+    <p>You’re predicting the odds. We won’t know the baby’s colour until it hatches.</p>`;
+};
+
+function progress() {
+  const n = TRAIT_KEYS.filter((k) => correct(egg, k)).length;
+  $('meter').value = n;
+  $('progress').textContent = `${n} of 7 correct`;
+  $('hatch').disabled = n !== 7;
+  $('hatch').textContent = 'Hatch egg';
+}
+
+$('choices').onclick = (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || egg.hatched) return;
+  const k = btn.dataset.key;
+  const row = $('row-' + k),
+    options = [...row.querySelectorAll('button')];
+  egg.answers[k] = btn.textContent;
+  const right = correct(egg, k);
+  for (const option of options) option.setAttribute('aria-pressed', option === btn);
+  row.classList.toggle('right', right);
+  row.classList.toggle('retry', !right);
+  row.querySelector('small').textContent = right ? 'Correct!' : '';
+  row.querySelector('.feedback').innerHTML = explain(k, egg.answers[k], right);
+  progress();
+};
+
+function result(d) {
+  const [a, b] = d.parents.map((id) => dragons[id]);
+  const chance = (k) => {
+    const pct = odds(k, a.genotype, b.genotype);
+    return d.genotype[k].includes(TRAITS[k].dom) ? pct : 100 - pct;
+  };
+  const example = TRAIT_KEYS.reduce((best, k) => (chance(k) < chance(best) ? k : best));
+  const pct = chance(example);
+  show(
+    `Meet ${d.name}!`,
+    `<div class="result">${dragon(d)}
+    <p>${canSave ? 'Saved in My dragons.' : 'In My dragons for this visit.'} Parents: ${escape(a.name)} and ${escape(b.name)}.</p>
+    <p class="lesson"><b>${TRAITS[example].label}: ${visible(example, d.genotype[example])}.</b> ${pct / 25} out of 4 possible pairs give this look. ${pct < 50 ? 'Even the less likely look can hatch!' : pct === 50 ? 'Either look had the same chance.' : pct === 100 ? 'This look was certain.' : 'More likely doesn’t mean certain.'}</p>
+    <form id="rename"><input aria-label="Dragon name" maxlength="24" value="${escape(d.name)}" required><button>Rename</button></form>
+    <div class="actions"><button class="primary" id="breed">Breed again</button><button id="sibling">New egg with same parents</button></div></div>
+    <details><summary>Where did the letters come from?</summary>${TRAIT_KEYS.map((k) => {
+      const given = d.inherited?.[k];
+      return `<p><b>${TRAITS[k].label}:</b> ${given ? `${escape(a.name)} gave ${letters(given[0])} and ${escape(b.name)} gave ${letters(given[1])}` : letters(d.genotype[k])} → ${visible(k, d.genotype[k])} (${chance(k)}% chance)</p>`;
+    }).join('')}</details>`,
+  );
+  $('rename').onsubmit = (e) => {
+    e.preventDefault();
+    const name = $('rename').querySelector('input').value.trim();
+    if (!name) return;
+    d.name = name;
+    $('panelTitle').textContent = `Meet ${name}!`;
+    if (baby === d) $('centre').querySelector('b').textContent = name;
+    if (pair.includes(d))
+      $(pair[0] === d ? 'left' : 'right').querySelector('strong').textContent = name + ' ⌄';
+    sync();
+  };
+  $('breed').onclick = () => choose(d, 1);
+  $('sibling').onclick = () => start(a, b);
+}
+
+function cards(list) {
+  return `<div class="cards">${list.map((d) => `<button data-id="${d.id}">${dragon(d)}<b>${escape(d.name)}</b><small>${d.parents ? 'Generation ' + d.gen : 'Parent'}</small></button>`).join('')}</div>`;
+}
+
+function choose(other, slot) {
+  const options = dragons.filter((d) => canPair(other, d));
+  if (!options.length) {
+    show(
+      'Choose a new family',
+      '<p>All the dragons here are related to this one. Try a fresh pair.</p><button id="fresh">Start with Ember and Willow</button>',
+    );
+    $('fresh').onclick = () => start(dragons[0], dragons[1]);
+    return;
+  }
+  show(
+    `Choose a partner for ${other.name}`,
+    `<p>These dragons come from different families.</p>${cards(options.reverse())}`,
+  );
+  $('content').querySelector('.cards').onclick = (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const picked = dragons[btn.dataset.id];
+    if (!baby && picked === pair[slot] && other === pair[1 - slot]) return modal.close();
+    slot === 0 ? start(picked, other) : start(other, picked);
+  };
+}
+
+$('album').onclick = () => {
+  const saved = dragons.filter((d) => d.parents).reverse();
+  show(
+    'My dragons',
+    saved.length
+      ? `<p>Tap a dragon to name it or breed again.</p>${cards(saved)}`
+      : '<p>Get seven predictions right to hatch your first dragon. It will appear here automatically.</p>',
+  );
+  if (saved.length)
+    $('content').querySelector('.cards').onclick = (e) => {
+      const btn = e.target.closest('button');
+      if (btn) result(dragons[btn.dataset.id]);
+    };
+};
+
+const music = $('music');
+music.volume = 0.55;
+let interacted = false;
+function syncMusic() {
+  if (!book.sound || document.hidden) {
+    music.pause();
+  } else if (interacted && music.paused) {
+    music.play().catch(() => {
+      /* Retry on the next click. */
+    });
+  }
+}
+$('sound').onclick = () => {
+  book.sound = !book.sound;
+  sync();
+};
+
+document.addEventListener('click', () => {
+  interacted = true;
+  syncMusic();
+});
+document.addEventListener('visibilitychange', syncMusic);
+$('hatch').onclick = () => {
+  if (baby) return result(baby);
+  const child = hatch(egg, dragons);
+  if (!child) return;
+  baby = child;
+  sync();
+  chime();
+  $('hatch').textContent = 'Meet baby';
+  $('egg').style.display = 'none';
+  $('centre').innerHTML = `${dragon(baby)}<b>${escape(baby.name)}</b>`;
+  document.querySelectorAll('#choices button').forEach((el) => (el.disabled = true));
+  result(baby);
+};
+sync();
+
+start(dragons[1], dragons[8]);
+
+const plants = [...document.querySelectorAll('.flower-picks fieldset')];
+for (const plant of plants) {
+  plant.addEventListener('click', (event) => {
+    const selected = event.target.closest('button');
+    if (!selected) return;
+    for (const option of plant.querySelectorAll('button')) {
+      option.setAttribute('aria-pressed', option === selected);
+    }
+    const copies = plants.map(
+      (group) => group.querySelector('[aria-pressed="true"]')?.textContent ?? '?',
+    );
+    $('pea-pair').textContent = copies.join(' + ');
+    if (copies.includes('?')) {
+      $('pea-result').textContent = `Now pick a letter from Plant ${copies.indexOf('?') + 1}.`;
+      return;
+    }
+    const purple = copies.includes('P');
+    $('offspring').setAttribute('color', purple ? '#ac83df' : '#fff');
+    $('offspring').setAttribute('opacity', '1');
+    $('pea-result').textContent = !purple
+      ? 'White! Both purple parents carried a hidden p. Only one of the four possible pairings gives pp. That’s a 1 in 4 chance.'
+      : copies.includes('p')
+        ? 'Purple! One P is enough. The little p is hidden, but this plant can pass it on. Try changing the capital P.'
+        : 'Purple! Both plants gave P. Change just one letter to a little p. Will the colour change?';
   });
 }
-function updateProgress() {
-  const done = Object.keys(state.predictions).length;
-  $('meter').value=done;
-  $('progress').textContent = `${done} of ${TRAIT_KEYS.length} guesses made`;
-  $('hatch').disabled = done !== TRAIT_KEYS.length;
-}
-$('choices').onchange = e => {
-  state.predictions[e.target.name]=e.target.value;
-  compareTrait(e.target.name);
-  updateProgress();
-};
-$('shuffle').onclick = () => {
-  const pool = PRESET_DRAGONS.slice();
-  const draw = () => pool.splice(Math.floor(Math.random()*pool.length),1)[0];
-  state.parentA=draw(); state.parentB=draw(); render();
-};
-$('guide').onclick = () => openPanel(`<h2>Reading dragon DNA</h2><p>A trait is something you can notice, like horns. Each letter stands for one version of a gene. A baby gets one from each parent.</p>
-  <p>${tiles('HH')} Horns. Both copies say horns.</p><p>${tiles('Hh')} Horns. One capital H is enough. We call it <b>dominant</b>.</p><p>${tiles('hh')} No horns. This is <b>recessive</b>: it takes two little h’s.</p><p>Dominant doesn’t mean better or more likely to be passed on. Each copy has an equal chance.</p>
-  ${TRAIT_KEYS.map(k=>{const t=TRAITS[k];return `<p><b>${t.label}</b> · ${tiles(t.dom)} ${t.domName} or ${tiles(t.rec)} ${t.recName}</p>`}).join('')}
-  <p>These imaginary dragons follow simple rules. Real traits often depend on many genes and the environment. The crown and other surprise looks are just for fun.</p>`);
-
-function square(k,baby) {
-  const {parentA:a,parentB:b}=state, t=TRAITS[k];
-  const [x,y]=baby.inherited[k];
-  const visible=phenotypeOf(baby.genotype)[k];
-  const head=[...b.genotype[k]], side=[...a.genotype[k]];
-  return `<details ${k==='color'?'open':''}><summary>${t.label}: ${visible} · ${state.predictions[k]===visible?'You guessed it!':'You guessed '+state.predictions[k]}</summary>
-    <p>${a.name} gave ${tiles(x)} and ${b.name} gave ${tiles(y)}. ${baby.genotype[k].includes(t.dom)?`One ${t.dom} is enough for ${t.domName.toLowerCase()}.`:`Two ${t.rec} copies mean ${t.recName.toLowerCase()}.`}</p>
-    <table><caption>Punnett square · ${b.name} across, ${a.name} down</caption><tr><th></th>${head.map(c=>`<th>${c}</th>`).join('')}</tr>${side.map(r=>`<tr><th>${r}</th>${head.map(c=>{
-      const pair=[r,c].sort().join('');
-      return `<td class="${pair===baby.genotype[k]?'match':''}">${pair} · ${pair.includes(t.dom)?t.domName:t.recName}</td>`;
-    }).join('')}</tr>`).join('')}</table><small>Each box has a 1 in 4 chance. Shaded boxes match the baby’s letters.</small></details>`;
-}
-function reveal() {
-  const {parentA:a,parentB:b}=state;
-  const baby=breed(a.genotype,b.genotype);
-  const base=phenotypeOf(baby.genotype);
-  const hits=TRAIT_KEYS.filter(k=>base[k]===state.predictions[k]).length;
-  const siblings=state.album.filter(d=>d.parentA===a.name && d.parentB===b.name);
-  const sibling=siblings[0];
-  const differences=sibling?TRAIT_KEYS.filter(k=>base[k]!==phenotypeOf(sibling.genotype)[k]):[];
-  openPanel(`<div class="result"><h2>Meet your hatchling!</h2><div class="reveal">${dragon(baby)}</div>
-    ${sibling?`<p class="compare">Compared with ${escape(sibling.name)}: ${differences.length?'different '+differences.map(k=>TRAITS[k].label.toLowerCase()).join(', '):'the same seven traits'}.</p>`:''}
-    ${baby.mutation?`<p>Bonus look: <b>${baby.mutation.label}</b>. This surprise doesn’t change the inherited letters or your score.</p>`:''}
-    <form id="save"><label>Name your dragon<input maxlength="24" id="name" value="${randomName()}"></label><button type="button" id="rename">New name</button><button class="primary">Save to album</button></form>
-    <p>${a.name} + ${b.name} · ${hits} of ${TRAIT_KEYS.length} guesses matched</p><button id="again">Hatch a sibling</button></div>
-    <h3>Which letters did they get?</h3>${TRAIT_KEYS.map(k=>square(k,baby)).join('')}`);
-  $('rename').onclick=()=>$('name').value=randomName();
-  $('again').onclick=()=>{modal.close(); hatch()};
-  $('save').onsubmit=e=>{
-    e.preventDefault();
-    state.album.unshift({name:$('name').value.trim()||randomName(),parentA:a.name,parentB:b.name,genotype:baby.genotype,mutation:baby.mutation});
-    saveAlbum(); updateCount(); $('save').textContent=`${state.album[0].name} joined your family album!`;
-  };
-  chime(true);
-}
-function hatch(){
-  const main=document.querySelector('main');
-  if(main.inert)return;
-  main.inert=true; main.classList.add('shaking'); $('status').textContent='Hatching…';
-  $('status').scrollIntoView({block:'nearest'}); chime(false);
-  setTimeout(()=>{
-    main.inert=false; main.classList.remove('shaking'); $('status').textContent='Ready to hatch';
-    $('hatch').focus({preventScroll:true}); reveal();
-  },reducedMotion?0:850);
-}
-$('hatch').onclick=hatch;
-function updateCount(){ $('count').textContent=state.album.length; }
-$('album').onclick=()=>{
-  openPanel(`<h2>Family album</h2>${state.album.length?`<div class="grid">${state.album.map(d=>`<article>${dragon(d)}<b>${escape(d.name)}</b><small>${escape(d.parentA)} + ${escape(d.parentB)}</small>${d.mutation?`<small>${escape(d.mutation.label)}</small>`:''}<small>${Object.values(phenotypeOf(d.genotype,d.mutation)).slice(0,7).join(' · ')}</small></article>`).join('')}</div><button id="clear">Clear album</button>`:'<p>Hatch and name a baby to save it here.</p>'}`);
-  if($('clear')) $('clear').onclick=()=>{if(confirm('Remove all saved dragons?')){state.album=[];saveAlbum();updateCount();modal.close()}};
-};
-$('sound').onclick=()=>{
-  state.sound=!state.sound; $('sound').textContent=state.sound?'Sound on':'Sound off'; $('sound').setAttribute('aria-pressed',state.sound);
-};
-render(); updateCount();
-

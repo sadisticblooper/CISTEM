@@ -1,37 +1,255 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dragon Genetics Lab · Hatchery</title>
-<meta name="description" content="Can two blue dragons hatch a green baby? Predict seven traits, hatch siblings and explore how inheritance works.">
-<link rel="icon" type="image/png" href="docs/logo.png">
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<header><div class="brand"><svg width="38" height="44" viewBox="0 0 40 46" aria-hidden="true"><path fill="#ffbd56" d="M20 2C7 2-10 44 20 44S33 2 20 2"/><path d="M13 13C13 24 27 22 27 34M27 13C27 24 13 22 13 34M15 16H25M15 31H25" stroke="#26384b" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Dragon Genetics Lab</div>
-<nav><button id="guide">Gene guide</button><button id="sound" aria-pressed="true">Sound on</button><button id="album">Family album <b id="count"></b></button></nav></header>
-<main>
-<div class="heading"><div><h1 id="question">Who’s in the egg?</h1><p>Tap a dragon to change parents. Tap a trait for clues.</p></div><button id="shuffle">⇄ &nbsp;Shuffle parents</button></div>
-<section class="valley" aria-label="Hatchery">
-<svg class="land" viewBox="0 0 1200 350" preserveAspectRatio="none" aria-hidden="true">
-<circle cx="580" cy="170" r="136" fill="#fff6cb"/><g fill="#ffffff" opacity=".8"><path d="M0 93q28-40 73-24q42-80 104-7q42-18 70 31ZM760 70q24-27 52-18q30-54 78-10q34-11 64 28ZM297 135q23-26 45-18q23-46 63-8q30-8 48 26Z"/></g>
-<path fill="#96c8c0" d="M0 247L116 118L199 189L275 128L455 248L740 239L932 95L1010 165L1108 60L1200 157V350H0Z"/>
-<path fill="#e2f5e8" d="M881 134L932 95L982 140L940 122L919 138L916 121ZM1051 121L1108 60L1170 125L1111 97L1095 110L1085 99Z"/>
-<path fill="#62afa0" d="M0 150Q140 151 362 232T813 208Q1050 128 1200 177V350H0Z"/>
-<path fill="#bbda87" d="M0 240Q162 201 388 238T770 239Q990 209 1200 245V350H0Z"/>
-<path fill="#96c779" d="M0 266Q300 225 590 280T1200 245V350H0Z"/>
-<g id="bush" fill="#377f69"><path d="M0 350V180Q46 190 41 283Q95 186 90 275Q152 239 148 319L244 350Z"/><path fill="#57a373" d="M0 350V265Q65 265 74 331Q141 269 192 350Z"/><path fill="#ffe289" d="M113 283l6 9 10 3-10 5-6 10-5-10-9-5 9-3ZM51 310l4 7 7 3-7 3-4 8-3-8-7-3 7-3Z"/></g><use href="#bush" transform="translate(1200 0) scale(-1 1)"/>
-<g fill="none" stroke="#457886" stroke-width="2.8" stroke-linecap="round"><path d="M410 60q10-4 16 5q6-11 17-10M450 35q7-2 12 4q4-8 12-8M709 87q7-4 14 2q3-8 12-8"/></g>
-<g id="flowers"><path stroke="#3b8465" stroke-width="3" fill="none" d="M163 320l-6-25m11 28 12-14m-41 17-1-12"/><g fill="#fff9d5"><circle cx="157" cy="294" r="7"/><circle cx="181" cy="307" r="6"/><circle cx="138" cy="313" r="5"/></g><circle cx="157" cy="294" r="3" fill="#ff9546"/></g><use href="#flowers" transform="translate(1200 0) scale(-1 1)"/><use href="#flowers" transform="translate(330 110) scale(.67)"/><use href="#flowers" transform="translate(890 67) scale(-.74 .74)"/>
-</svg>
-<div id="left"></div>
-<div class="nest"><svg viewBox="0 0 160 168" aria-label="Speckled dragon egg in a nest" role="img"><ellipse cx="80" cy="151" rx="74" ry="10" fill="#457647" opacity=".35"/><ellipse cx="80" cy="132" rx="68" ry="21" fill="#854933"/>
-<g class="egg" stroke="#61442e" stroke-width="4"><path fill="#fff0c7" d="M80 14C50 14 27 78 32 105C39 155 121 155 128 105C133 78 110 14 80 14Z"/><g fill="#efa84b" stroke="none"><ellipse cx="62" cy="57" rx="10" ry="14"/><circle cx="101" cy="73" r="9"/><circle cx="62" cy="105" r="13"/><circle cx="88" cy="39" r="5"/><circle cx="85" cy="93" r="4"/></g></g>
-<path fill="#efac52" stroke="#73432e" stroke-width="4" d="M12 124Q71 141 148 124Q133 159 81 156Q29 158 12 124Z"/><path d="M30 129l30 19m8-12 22 15m-8-6 42-14m-8 14 19-11" stroke="#ab6235" stroke-width="5" stroke-linecap="round"/></svg><strong id="status">Ready to hatch</strong></div>
-<div id="right"></div></section>
-<section class="comparison" aria-label="Compare the parents">
-<div id="genes"></div>
-<div class="clue"><strong id="clueTitle"></strong><span id="clueText" aria-live="polite"></span></div>
-</section>
-<section class="guesses"><h2>What will the baby look like?</h2><p>Tap your guesses, then hatch the egg to find out!</p><div id="choices"></div>
-<div class="finish"><strong id="progress" role="status"></strong><progress id="meter" value="0" max="7" aria-label="Guesses made"></progress><button class="primary" id="hatch" disabled>Hatch the egg &nbsp; →</button></div></section>
-</main>
-<dialog><form method="dialog"><button class="close" aria-label="Close">×</button></form><div id="content"></div></dialog>
-<script type="module" src="app.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dragon Genetics Lab · The Hatchery</title>
+    <meta
+      name="description"
+      content="Use the parents’ genes to predict which traits are more likely, then hatch your own dragon."
+    />
+    <link rel="icon" type="image/png" href="docs/logo.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <audio id="music" src="hatchery.m4a" preload="none" loop></audio>
+    <header class="wrap top">
+      <div class="brand">
+        <img src="docs/logo.png" width="50" height="50" alt="" />
+        <span>
+          Dragon
+          <em>Genetics Lab</em>
+        </span>
+      </div>
+      <nav aria-label="Hatchery controls">
+        <button id="album">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 .5M5 12l4 .5" />
+          </svg>
+          My dragons
+          <span id="count">0</span>
+        </button>
+        <button id="sound" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l6-5v16l-6-5H3z" />
+            <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+            <path class="mute" d="m16.5 9.5 5 5m0-5-5 5" />
+          </svg>
+          <span id="sound-label">Sound on</span>
+        </button>
+      </nav>
+    </header>
+    <div class="wrap" id="warning" role="alert" hidden></div>
+    <main class="wrap">
+      <section class="workspace">
+        <div class="heading">
+          <h1>Who’s in the egg?</h1>
+          <p>Tap a dragon to change parents. Each gives one letter for each trait.</p>
+        </div>
+        <section class="valley" aria-label="Hatchery">
+          <svg class="land" viewBox="0 0 1200 350" preserveAspectRatio="none" aria-hidden="true">
+            <circle cx="580" cy="170" r="136" fill="#fff6cb" />
+            <g fill="#ffffff" opacity=".8">
+              <path
+                d="M0 93q28-40 73-24q42-80 104-7q42-18 70 31ZM760 70q24-27 52-18q30-54 78-10q34-11 64 28ZM297 135q23-26 45-18q23-46 63-8q30-8 48 26Z"
+              />
+            </g>
+            <path
+              fill="#96c8c0"
+              d="M0 247L116 118L199 189L275 128L455 248L740 239L932 95L1010 165L1108 60L1200 157V350H0Z"
+            />
+            <path
+              fill="#e2f5e8"
+              d="M881 134L932 95L982 140L940 122L919 138L916 121ZM1051 121L1108 60L1170 125L1111 97L1095 110L1085 99Z"
+            />
+            <path fill="#62afa0" d="M0 150Q140 151 362 232T813 208Q1050 128 1200 177V350H0Z" />
+            <path fill="#bbda87" d="M0 240Q162 201 388 238T770 239Q990 209 1200 245V350H0Z" />
+            <path fill="#96c779" d="M0 266Q300 225 590 280T1200 245V350H0Z" />
+            <g id="bush" fill="#377f69">
+              <path d="M0 350V180Q46 190 41 283Q95 186 90 275Q152 239 148 319L244 350Z" />
+              <path fill="#57a373" d="M0 350V265Q65 265 74 331Q141 269 192 350Z" />
+              <path
+                fill="#ffe289"
+                d="M113 283l6 9 10 3-10 5-6 10-5-10-9-5 9-3ZM51 310l4 7 7 3-7 3-4 8-3-8-7-3 7-3Z"
+              />
+            </g>
+            <use href="#bush" transform="translate(1200 0) scale(-1 1)" />
+            <g fill="none" stroke="#457886" stroke-width="2.8" stroke-linecap="round">
+              <path d="M410 60q10-4 16 5q6-11 17-10M450 35q7-2 12 4q4-8 12-8M709 87q7-4 14 2q3-8 12-8" />
+            </g>
+            <g id="flowers">
+              <path
+                stroke="#3b8465"
+                stroke-width="3"
+                fill="none"
+                d="M163 320l-6-25m11 28 12-14m-41 17-1-12"
+              />
+              <g fill="#fff9d5">
+                <circle cx="157" cy="294" r="7" />
+                <circle cx="181" cy="307" r="6" />
+                <circle cx="138" cy="313" r="5" />
+              </g>
+              <circle cx="157" cy="294" r="3" fill="#ff9546" />
+            </g>
+            <use href="#flowers" transform="translate(1200 0) scale(-1 1)" />
+            <use href="#flowers" transform="translate(330 110) scale(.67)" />
+            <use href="#flowers" transform="translate(890 67) scale(-.74 .74)" />
+          </svg>
+          <div id="left" data-slot="0"></div>
+          <div class="nest">
+            <svg id="egg" viewBox="0 0 160 168" aria-label="Speckled dragon egg in a nest" role="img">
+              <ellipse cx="80" cy="151" rx="74" ry="10" fill="#457647" opacity=".35" />
+              <ellipse cx="80" cy="132" rx="68" ry="21" fill="#854933" />
+              <g class="egg" stroke="#61442e" stroke-width="4">
+                <path
+                  fill="#fff0c7"
+                  d="M80 14C50 14 27 78 32 105C39 155 121 155 128 105C133 78 110 14 80 14Z"
+                />
+                <g fill="#efa84b" stroke="none">
+                  <ellipse cx="62" cy="57" rx="10" ry="14" />
+                  <circle cx="101" cy="73" r="9" />
+                  <circle cx="62" cy="105" r="13" />
+                  <circle cx="88" cy="39" r="5" />
+                  <circle cx="85" cy="93" r="4" />
+                </g>
+              </g>
+              <path
+                fill="#efac52"
+                stroke="#73432e"
+                stroke-width="4"
+                d="M12 124Q71 141 148 124Q133 159 81 156Q29 158 12 124Z"
+              />
+              <path
+                d="M30 129l30 19m8-12 22 15m-8-6 42-14m-8 14 19-11"
+                stroke="#ab6235"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+            </svg>
+            <div id="centre"></div>
+          </div>
+          <div id="right" data-slot="1"></div>
+        </section>
+        <div id="genes" aria-label="Parent traits"></div>
+      </section>
+      <section class="quiz" aria-label="Predict the baby’s traits">
+        <h2>Which is more likely?</h2>
+        <p>
+          Each parent passes on one of its two letters at random. Pick the look that can happen more
+          ways, or
+          <b>Equal chance</b>
+          for a tie.
+        </p>
+        <details class="help">
+          <summary>Walk me through body colour</summary>
+          <div id="walkthrough"></div>
+        </details>
+        <div id="choices"></div>
+        <div class="finish">
+          <div>
+            <strong id="progress" role="status"></strong>
+            <progress id="meter" max="7" value="0" aria-label="Correct predictions"></progress>
+          </div>
+          <button class="primary" id="hatch" disabled>Hatch egg</button>
+        </div>
+      </section>
+    </main>
+    <section class="wrap stem" id="stem" aria-labelledby="stem-title">
+      <div class="stem-story">
+        <strong class="stem-label">The STEM behind the egg</strong>
+        <h2 id="stem-title">Can a colour hide?</h2>
+        <p>
+          Two blue dragons can have a green baby. Something similar happens in real pea plants: two
+          purple-flowered parents can produce a plant with white flowers.
+        </p>
+        <p>
+          <b>Genetics:</b>
+          Each letter stands for a version of a gene. A blue dragon with
+          <b>Bb</b>
+          can pass on its little
+          <b>b</b>
+          even though you can’t see green. Passing traits from parents to offspring is called
+          <b>inheritance</b>
+          .
+        </p>
+        <p>
+          <b>Maths:</b>
+          When you count the ways a trait can appear, you’re working out its
+          <b>probability</b>
+          . A good prediction tells you what’s likely, even if the next egg surprises you.
+        </p>
+        <small>
+          Our dragons follow simple rules. Many real traits, like height, depend on several genes and the
+          environment.
+        </small>
+      </div>
+      <div class="pea-lab">
+        <h3>Try it with pea flowers</h3>
+        <p>
+          Both parents are purple. Can you make a
+          <b>white flower</b>
+          ? Pick one letter from each plant.
+        </p>
+        <svg class="flower-art" viewBox="0 0 360 100" aria-hidden="true">
+          <defs>
+            <g id="pea-plant" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M0 92Q-6 74 0 42" fill="none" stroke="#347453" stroke-width="4" />
+              <path
+                d="M-2 80Q-25 83-33 62Q-12 59-2 80M-2 71Q5 49 28 56Q19 74-2 71"
+                fill="#80bb62"
+                stroke="#347453"
+                stroke-width="2"
+              />
+              <g fill="currentColor" stroke="#54416f" stroke-width="2">
+                <path d="M0 48C-47 40-27 0-3 13C21-2 43 29 12 45Z" />
+                <path d="M0 50C-13 58-34 48-33 35Q-31 25-3 40Q20 28 28 33C37 44 17 58 0 50Z" />
+                <path d="M-14 43Q-1 34 14 43Q8 62-14 43" fill="#ffe399" />
+              </g>
+            </g>
+          </defs>
+          <use href="#pea-plant" x="60" color="#ac83df" />
+          <use href="#pea-plant" x="180" color="#ac83df" />
+          <path
+            d="M112 47h16m-8-8v16m94-8h18m-8-8 8 8-8 8"
+            stroke="#577164"
+            stroke-width="2.8"
+            fill="none"
+            stroke-linecap="round"
+          />
+          <use href="#pea-plant" id="offspring" x="300" color="#d4dfd1" opacity=".55" />
+        </svg>
+        <div class="flower-picks">
+          <fieldset>
+            <legend>Plant 1</legend>
+            <button aria-pressed="false" aria-label="Capital P">P</button>
+            <button aria-pressed="false" aria-label="Little p">p</button>
+          </fieldset>
+          <fieldset>
+            <legend>Plant 2</legend>
+            <button aria-pressed="false" aria-label="Capital P">P</button>
+            <button aria-pressed="false" aria-label="Little p">p</button>
+          </fieldset>
+          <div>
+            <b>New plant</b>
+            <output id="pea-pair">? + ?</output>
+          </div>
+        </div>
+        <p id="pea-result" role="status">
+          One capital P makes purple. What happens if neither plant gives a capital P?
+        </p>
+        <small>
+          You choose the letters here. In nature, each copy has an equal chance of being passed on.
+        </small>
+      </div>
+    </section>
+    <dialog aria-labelledby="panelTitle">
+      <div class="panelHead">
+        <h2 id="panelTitle"></h2>
+        <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <footer id="submission-credit"><small>0day team submission for CISTEM</small></footer>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -4,8 +4,8 @@
   "description": "Dragon Genetics Lab — breed dragons, predict traits, discover real Mendelian genetics. No build step.",
   "type": "module",
   "scripts": {
-    "test": "node --test test/genetics.test.mjs",
-    "start": "python -m http.server 8317 --bind 127.0.0.1"
+    "test": "node --test",
+    "start": "python -m http.server 8321 --bind 127.0.0.1"
   },
   "license": "MIT"
 }

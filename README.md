@@ -1,65 +1,60 @@
-<p align="center"><img src="docs/logo.png" width="104" alt="Blue hatchling"></p>
+<p align="center"><img src="docs/logo.png" width="90" alt="Blue dragon hatchling"></p>
 
 # Dragon Genetics Lab
 
-**Can two blue dragons hatch a green baby?** Ember and Willow both have blue scales, but their babies can be green. Look at the letters under each parent to figure out why.
+**Can two blue dragons have a green baby?** Willow and Thorn both look blue. Each can still pass on a little `b`. In this browser game for ages 6 to 12, children work out the odds, hatch a dragon and see which letters it actually inherited.
 
-An interactive experiment for children aged 6–12, built for [Children in STEM](https://www.craftora.tech/hackathons/children-in-stem/). Children predict what a dragon will look like, hatch it, and follow each inherited letter back to its parent.
+[Play the game](https://sadisticblooper.github.io/CISTEM/) · [Watch the demo](https://sadisticblooper.github.io/CISTEM/docs/CISTEM-demo.mp4) · [Try the pea flowers](https://sadisticblooper.github.io/CISTEM/#stem)
 
-[Watch the captioned demo (58 seconds)](docs/CISTEM-demo.mp4) · [Run locally](#run-locally) · [How the odds work](#how-the-odds-work)
+![The hatchery, parent genes and seven prediction questions](docs/01-hatchery.jpg)
 
-![Ember and Willow in the hatchery with their traits lined up below them](docs/01-hatchery.jpg)
+## Your first egg
 
-## Try the experiment
+1. Start with Willow and Thorn, or tap a parent to choose another dragon. The rows below the nest show each parent's two copies of a gene.
+2. For each of seven traits, choose the more likely outcome. Pick **Equal chance** for a tie. A wrong guess opens the four possible pairings. Try again without losing the other answers.
+3. Get all seven right to unlock **Hatch egg**. The game now draws one letter from each parent for every trait. A less likely outcome can still hatch.
+4. Your hatchling goes straight into **My dragons**. Rename it, open its inheritance details, or select **Breed again** to pair it with a dragon from another family.
 
-1. **Compare the parents.** Start with Ember and Willow. Tap **Body colour** to see which letters each can pass on. Tap a dragon to choose from 12 parents.
-2. **Predict all seven traits.** Choose colour, horns, spots, wings, tail spikes, breath and size. Use **Gene guide** if a letter is unfamiliar.
-3. **Hatch the egg.** Open any trait in the result to see which letter came from each parent. The shaded boxes show all the ways to get that pair.
-4. **Test your idea again.** Name and save your baby, then select **Hatch a sibling**. Compare them in **Family album**. Which features changed? Which stayed the same?
-
-| Make a prediction | Meet the hatchling |
+| Count the possible pairs | Meet a hatchling |
 | --- | --- |
-| ![Seven choices with probabilities](docs/02-predictions.jpg) | ![Naming a hatchling and examining its genes](docs/03-hatchling.jpg) |
+| ![A prediction with a worked explanation](docs/02-predictions.jpg) | ![A saved hatchling and its parents](docs/03-hatchling.jpg) |
 
-## How the odds work
+## Why predicting blue can lead to a green dragon
 
-For each trait, the baby gets one randomly chosen copy from each parent. Ember and Willow both carry `Bb`. In this model, one `B` is enough for blue scales. Green scales need two `b` copies.
+Each of the four boxes is equally likely. The two mixed boxes look alike, but the capital letter comes from a different parent in each.
 
-| Ember ↓ / Willow → | B | b |
+| Willow down / Thorn across | B | b |
 | --- | --- | --- |
 | **B** | BB · blue | Bb · blue |
-| **b** | Bb · blue | bb · green |
+| **b** | bB · blue | bb · green |
 
-One of four equally likely combinations is green. **Every egg has a fresh 25% chance** with these parents. Four eggs could all be blue. Try recording the colours of ten siblings and compare your results with a friend’s.
+Three boxes give blue and one gives green. Blue is the better prediction. Green still has a one-in-four chance **every time**. Ask a child why a green hatchling doesn't mean their prediction was wrong.
 
-The seven traits use a simplified model of independent inheritance. The prediction score counts matches with the inherited traits. Bonus looks such as a crown or golden scales are fictional and scored separately from the artwork: they never change a guess. Real traits can involve many genes and the environment.
+Below the game, children use the same rule to make a white flower from two purple-flowered pea plants. They can change one letter at a time and watch the result. The lab models seven independent traits with simple dominance. Many real traits also involve other genes and the environment. Decorative markings and accessories do not affect the quiz.
 
 ## Run locally
 
-Use a modern browser and Python 3. No build, package installation or API key is required. Serve the folder over HTTP so the browser can load JavaScript modules.
+Serve the files over HTTP so the browser can load JavaScript modules. Python 3 is enough; the game needs no package installation, build step or account.
 
 ```sh
 git clone https://github.com/sadisticblooper/CISTEM.git
 cd CISTEM
-python -m http.server 8317 --bind 127.0.0.1
+python -m http.server 8321 --bind 127.0.0.1
 ```
 
-Open [localhost:8317](http://localhost:8317/). Use `python3` instead of `python` if needed. If you downloaded a ZIP, extract it and run the server from the folder containing `index.html`.
+Open [127.0.0.1:8321](http://127.0.0.1:8321/). Use `python3` if needed. With Node.js 20 or newer, `npm test` runs the inheritance, probability and hatch checks. GitHub Pages serves `main` from the repository root.
 
-**Tests:** with Node.js 20+ installed, run `npm test`. The tests check dominant and recessive outcomes, Punnett squares, parent-to-baby inheritance and bonus appearances.
+## How it works
 
-**Hosting:** the app is static and uses relative paths. On a repository eligible for GitHub Pages, choose **Settings → Pages → Deploy from a branch → main → / (root)**, then save. GitHub shows the site URL after the first deployment.
-
-## Inside the lab
-
-- [genetics.js](genetics.js) calculates inheritance, visible traits and the four possible letter pairs.
-- [roster.js](roster.js) defines the parents; [art.js](art.js) draws the dragons in SVG.
-- [app.js](app.js) manages predictions, sound, charts and the family album. [index.html](index.html) and [style.css](style.css) define the interface.
-
-Names and saved hatchlings stay in the current browser’s local storage. No account or external service is needed to play. Sound can be switched off and the interface respects reduced-motion preferences.
+- [genetics.js](genetics.js) calculates the four possible combinations and randomly samples each parent's contribution.
+- [hatchery.js](hatchery.js) checks predictions, prevents duplicate hatches and tracks related dragons. [roster.js](roster.js) defines the 12 starting parents.
+- [app.js](app.js) handles feedback, flower interactions and the local album. Saved names and dragons stay in this browser's local storage.
+- [art.js](art.js) draws the dragons in SVG. [index.html](index.html) and [style.css](style.css) contain the scene and responsive layout. [hatchery.m4a](hatchery.m4a) is the original soundtrack. Sound starts on interaction and can be switched off.
 
 ## Credits
 
-Created for Craftora × Teen Build. AI assistance was used for brainstorming, code, SVG illustration, testing, documentation and demo production. The demo records the running app using Playwright and includes original synthesised music. The project uses no external datasets or runtime libraries.
+0day team · [Children in STEM](https://www.craftora.tech/hackathons/children-in-stem/) · Craftora x Teen Build
 
-Code licensed under [MIT](LICENSE).
+Project tools: Playwright for recording and browser checks, FFmpeg for video and audio, and AI assistance for code, illustrations, tests and documentation. No third-party game engine or dataset is required.
+
+[MIT licence](LICENSE)
