@@ -1,4 +1,3 @@
-// Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TRAITS, TRAIT_KEYS, phenotypeOf, punnett, breed, randomGenotype } from '../genetics.js';
@@ -10,7 +9,7 @@ const ALL_CARRIER = Object.fromEntries(TRAIT_KEYS.map((k) => [k, TRAITS[k].dom +
 test('phenotype: dominant allele wins, recessive hides in carriers', () => {
   assert.equal(phenotypeOf(ALL_DOM).color, 'Blue');
   assert.equal(phenotypeOf(ALL_REC).color, 'Green');
-  assert.equal(phenotypeOf(ALL_CARRIER).color, 'Blue'); // Bb looks blue but hides green
+  assert.equal(phenotypeOf(ALL_CARRIER).color, 'Blue');
   assert.equal(phenotypeOf(ALL_CARRIER).horns, 'Horns');
 });
 
@@ -22,17 +21,20 @@ test('punnett: carrier x carrier gives 3 dominant : 1 recessive', () => {
 });
 
 test('breed: homozygous dominant x homozygous recessive => all carrier babies, all dominant-looking', () => {
-  const baby = breed(ALL_DOM, ALL_REC, () => 0.99); // rand forced high (no mutation at 0.99 roll for mutation check uses same rand... see below)
+  const baby = breed(ALL_DOM, ALL_REC, () => 0.99);
   for (const k of TRAIT_KEYS) {
-    assert.ok(baby.genotype[k].includes(TRAITS[k].dom) && baby.genotype[k].includes(TRAITS[k].rec),
-      `${k}: expected one dominant + one recessive allele, got ${baby.genotype[k]}`);
+    assert.ok(
+      baby.genotype[k].includes(TRAITS[k].dom) && baby.genotype[k].includes(TRAITS[k].rec),
+      `${k}: expected one dominant + one recessive allele, got ${baby.genotype[k]}`,
+    );
     assert.equal(phenotypeOf(baby.genotype)[k], TRAITS[k].domName);
   }
 });
 
 test('breed: every baby allele really came from a parent', () => {
   for (let trial = 0; trial < 200; trial++) {
-    const A = randomGenotype(), B = randomGenotype();
+    const A = randomGenotype(),
+      B = randomGenotype();
     const baby = breed(A, B);
     for (const k of TRAIT_KEYS) {
       assert.ok(A[k].includes(baby.inherited[k][0]), `${k}: allele A must come from parent A`);
@@ -42,11 +44,15 @@ test('breed: every baby allele really came from a parent', () => {
   }
 });
 
-test('mutation overrides colour to Gold and is rare-ish', () => {
+test('a bonus has a 12% chance and leaves the inherited letters intact', () => {
   const p = phenotypeOf(ALL_REC, { id: 'gold', label: 'Golden scales' });
   assert.equal(p.color, 'Gold');
-  assert.equal(p.horns, 'No horns'); // other traits unaffected
-  let mutations = 0;
-  for (let i = 0; i < 400; i++) if (breed(ALL_CARRIER, ALL_CARRIER).mutation) mutations++;
-  assert.ok(mutations > 8 && mutations < 110, `expected ~12% mutations, got ${mutations}/400`);
+  assert.equal(p.horns, 'No horns');
+  const draw = (chance) => {
+    const rolls = [...Array(TRAIT_KEYS.length * 2).fill(0.5), chance, 0];
+    return breed(ALL_CARRIER, ALL_CARRIER, () => rolls.shift());
+  };
+  assert.equal(draw(0.119).mutation.id, 'gold');
+  assert.equal(draw(0.12).mutation, null);
+  assert.deepEqual(draw(0).genotype, draw(1 - Number.EPSILON).genotype);
 });
